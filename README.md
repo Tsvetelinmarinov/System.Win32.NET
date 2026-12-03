@@ -1,93 +1,126 @@
+<div align="center">
+
 # System.Win32.NET
 
-**A dependency-free .NET library that wraps common Win32 API calls and OS primitives behind clean, static, high-level C# APIs.**
+**A lightweight .NET library for selected Win32 capabilities and low-level operating-system operations.**
 
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE.txt)
-[![.NET](https://img.shields.io/badge/.NET-10.0-512BD4)](https://dotnet.microsoft.com/)
-[![Language](https://img.shields.io/badge/language-C%23-239120)](https://learn.microsoft.com/dotnet/csharp/)
-[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)](#modules)
-[![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)](#at-a-glance)
+Build practical Windows functionality with a clean, static C# API — backed by source-generated native interop where direct OS access is needed.
 
-System.Win32.NET covers bit manipulation, unmanaged memory allocation, classic Windows message boxes, console I/O, process launching, opening the default web browser and starting built-in Windows tools. Each area is exposed as a small static API.
+[![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
+[![Language](https://img.shields.io/badge/Language-C%23-239120?logo=csharp)](https://learn.microsoft.com/dotnet/csharp/)
+[![License](https://img.shields.io/badge/License-Apache--2.0-blue)](LICENSE.txt)
+[![Dependencies](https://img.shields.io/badge/External%20Dependencies-None-brightgreen)](#technical-overview)
 
-Rather than leaning on higher-level BCL wrappers, the library calls the Win32 API (`kernel32.dll`, `user32.dll`) directly through **source-generated P/Invoke (`LibraryImport`)**. That makes it a compact, readable reference for modern low-level Windows interop in .NET.
+</div>
 
-## Highlights
+---
 
-- **Modern interop.** Native calls use `[LibraryImport]` source generation, and every P/Invoke declaration lives in a dedicated interop service, separate from the public API.
-- **Consistent layered architecture.** Public static API → internal core → platform abstraction layer → interop service, applied the same way in every module.
-- **Generic bit operations.** Built on .NET generic math (`IBinaryInteger<T>`), so one allocation-free API works for `int`, `long`, `byte` and any other binary integer type.
-- **Defensive by design.** OS checks run before any native call, Windows-only modules fail with a uniform `PlatformNotSupportedException`, inputs are validated and native call results are checked.
-- **Zero dependencies, documented.** XML documentation is generated on build, and a prebuilt DLL is included for quick use.
+## Overview
 
-## At a glance
+**System.Win32.NET** is a dependency-free class library targeting **.NET 10**. It brings together a focused set of low-level and operating-system features behind small, easy-to-use static C# APIs.
 
-| | |
-| --- | --- |
-| **Language** | C# with nullable reference types and implicit usings enabled |
-| **Target framework** | `net10.0` |
-| **Interop** | `LibraryImport` (source-generated P/Invoke) → `kernel32.dll`, `user32.dll`, libc |
-| **Unsafe code** | Allowed, only where raw-pointer P/Invoke signatures require it |
-| **Dependencies** | None |
-| **Documentation** | XML docs generated on build |
-| **License** | Apache License 2.0 |
+The library includes bit manipulation, unmanaged process-heap memory management, native Windows message boxes, console input/output, command launching, default-browser navigation, and shortcuts for opening built-in Windows utilities.
 
-## Architecture
+For native interop, the project uses **source-generated P/Invoke with `LibraryImport`**. Native declarations are separated from the public API, keeping the exposed surface simple while making the interop implementation easier to inspect and maintain.
 
-Every module follows the same layered design:
+## Key Features
+
+- **Win32 interop** — access selected Windows APIs such as `MessageBoxW`, `HeapAlloc`, `HeapReAlloc`, `HeapFree`, `ReadConsoleW`, and `WriteConsoleW`.
+- **Simple static APIs** — use focused entry points such as `MessageWindow.Show()`, `Memory.Allocate()`, and `Terminal.PrintLine()`.
+- **Cross-platform helpers** — perform bit operations, launch shell commands, and open HTTP(S) links on supported platforms.
+- **Platform-aware behavior** — Windows-specific functionality checks the operating system and reports unsupported platforms.
+- **Layered interop design** — public APIs, internal cores, platform abstraction, and native declarations are separated in the interop-oriented modules.
+- **No external package dependencies** — the project relies on the .NET runtime and operating-system APIs.
+- **XML documentation** — XML documentation generation is enabled in the project configuration.
+
+## Modules and Platform Support
+
+| Module | Namespace | Platform | Description |
+|---|---|---|---|
+| `Bit` | `System32.BitOperations` | Cross-platform | Bit-level operations on `long` values: change a selected bit, invert all bits, or set all bits. |
+| `MessageWindow` | `System32.GUI` | Windows | Display native Windows message boxes with configurable buttons and icons. |
+| `Memory` | `System32.Memory` | Windows | Allocate, reallocate, and release unmanaged memory from the process heap. |
+| `Launcher` | `System32.ProcessLauncher` | Windows, Linux, macOS | Pass a command to the platform C runtime's `system()` function. |
+| `Terminal` | `System32.Terminal` | Windows | Read console input, write output, change console colors, and play a beep. |
+| `WebBrowser` | `System32.Web` | Cross-platform* | Open an absolute HTTP or HTTPS URL in the system's default browser. |
+| `WindowsApps` | `System32.WindowsAppsManager` | Windows | Launch built-in Windows tools and open File Explorer at a selected folder. |
+
+\* `WebBrowser` uses `Process.Start` with shell execution. Successful browser launching depends on the operating system's configured default handler for HTTP(S) links.
+
+> **Platform note:** The library targets `net10.0`, but not every module is available on every operating system. Check the platform column before calling an API. Windows-only modules throw `PlatformNotSupportedException` when their guarded functionality is used on a non-Windows platform.
+
+## Technical Overview
+
+### Architecture
+
+The interop-oriented modules follow a layered design that separates the public API from native operating-system calls:
 
 ```mermaid
 flowchart LR
-    API["Public static API<br/>e.g. Terminal.PrintLine()"] --> CORE["Internal Core<br/>ITerminalCore / TerminalCore"]
-    CORE --> PAL["Platform Abstraction Layer<br/>TerminalPAL"]
-    PAL --> INTEROP["Interop Service<br/>[LibraryImport] P/Invoke"]
-    INTEROP --> OS["Native OS APIs<br/>kernel32 · user32 · libc"]
+    A[Public Static API] --> B[Internal Core and Factory]
+    B --> C[Platform Abstraction Layer]
+    C --> D[Interop Service - LibraryImport]
+    D --> E[Native OS APIs]
 ```
 
-| Layer | Example | Responsibility |
-| --- | --- | --- |
-| **Public API** | `System32.Terminal.Terminal` | The only public surface: a thin static wrapper that resolves its `Core` instance through a static constructor and a factory. |
-| **Internal Core** | `ITerminalCore` / `TerminalCore` | Implements the public contract, applies OS guards where needed and delegates to the PAL. Created through a `*Factory` class. |
-| **Platform Abstraction Layer** | `TerminalPAL` | Validates input, checks the OS (`OperatingSystem.IsWindows()`, etc.), converts managed ↔ unmanaged types and calls the interop service. Argument checks and exceptions live here. |
-| **Interop Service** | `Terminal_WIN32_InteropService` | Raw `[LibraryImport]` declarations for the native functions. |
+| Layer | Responsibility |
+|---|---|
+| **Public API** | Exposes the static methods used by application code. |
+| **Internal Core** | Implements the public contract and delegates work to the relevant platform layer. |
+| **Platform Abstraction Layer** | Performs platform checks, validates inputs, converts managed values, and handles native results. |
+| **Interop Service** | Contains the source-generated P/Invoke declarations for native functions. |
 
-This separation keeps every public type a stateless static facade, keeps all P/Invoke declarations isolated from the public API, and means that swapping the implementation for another OS only requires changes in the factory/PAL layer.
+This diagram describes the native interop path used by modules such as `MessageWindow`, `Memory`, and `Terminal`. Other modules use managed .NET APIs or their own internal implementation where appropriate.
 
-## Modules
+### Technical Stack
 
-| Module | Namespace | Platform | What it does |
-| --- | --- | --- | --- |
-| `Bit` | `System32.BitOperations` | Cross-platform | Generic bit manipulation for any `IBinaryInteger<T>` |
-| `MessageWindow` | `System32.GUI` | Windows | Classic Win32 `MessageBoxW` dialogs with buttons, icons and typed responses |
-| `Memory` | `System32.Memory` | Windows | Manual unmanaged memory through the process heap (`HeapAlloc` / `HeapReAlloc` / `HeapFree`) |
-| `Launcher` | `System32.ProcessLauncher` | Cross-platform | Runs a native command through the C `system()` function |
-| `Terminal` | `System32.Terminal` | Windows | Console I/O, colors and beeps via `kernel32.dll`, without `System.Console` |
-| `WebBrowser` | `System32.Web` | Cross-platform | Opens a validated URL in the default browser |
-| `WindowsApps` | `System32.WindowsAppsManager` | Windows | Launches built-in Windows tools (Calculator, Notepad, Task Manager, …) |
+| Area | Implementation |
+|---|---|
+| Language | C# |
+| Target framework | `net10.0` |
+| Native interop | `LibraryImport` source-generated P/Invoke |
+| Windows libraries | `kernel32.dll`, `user32.dll` |
+| Cross-platform process calls | Platform C runtime `system()` |
+| Nullable reference types | Enabled |
+| Implicit usings | Enabled |
+| Unsafe code | Enabled for native pointer interop |
+| XML documentation | Generated during build |
+| External NuGet dependencies | None |
 
-Every Windows-only module checks the OS before any native call and throws `PlatformNotSupportedException` with one shared error message when run elsewhere.
+## Getting Started
 
-## Quick start
+### Prerequisites
 
-**Requirements:** the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- Windows for the Windows-only modules (`GUI`, `Memory`, `Terminal`, and `WindowsAppsManager`)
 
-**Build from source**
+### Build from Source
 
 ```bash
 git clone https://github.com/Tsvetelinmarinov/System.Win32.NET.git
 cd System.Win32.NET
-dotnet build System.Win32.NET.csproj -c Release
+dotnet build System.Win32.NET.csproj --configuration Release
 ```
 
-**Use it in your project**
+### Reference the Project
 
-Reference the project:
+From the directory containing your application project, add a project reference:
 
 ```bash
-dotnet add reference path/to/System.Win32.NET/System.Win32.NET.csproj
+dotnet add reference ../System.Win32.NET/System.Win32.NET.csproj
 ```
 
-or reference the prebuilt binary from `Compiled ready-to-use DLL/`:
+Alternatively, add a `ProjectReference` to your application `.csproj`:
+
+```xml
+<ItemGroup>
+  <ProjectReference Include="../System.Win32.NET/System.Win32.NET.csproj" />
+</ItemGroup>
+```
+
+### Reference the Prebuilt Assembly
+
+A compiled assembly and its XML documentation file are included in `Compiled ready-to-use DLL/`.
 
 ```xml
 <ItemGroup>
@@ -97,160 +130,140 @@ or reference the prebuilt binary from `Compiled ready-to-use DLL/`:
 </ItemGroup>
 ```
 
-**Hello, Win32** (Windows)
+Make sure the consuming application uses a compatible .NET runtime.
 
-```csharp
-using System32.GUI;
-using System32.Terminal;
+## Usage Examples
 
-Terminal.ChangeTerminalColors(TerminalForeground.LightGreen, TerminalBackground.Black);
-Terminal.PrintLine("Enter your name:");
-string name = Terminal.GetLine();
-Terminal.ResetColors();
+The examples below demonstrate the public API. Examples that call Windows-specific modules must be run on Windows.
 
-Response answer = MessageWindow.Show(
-    message: $"Hello, {name}! Do you want to continue?",
-    title: "System.Win32.NET",
-    windowType: WindowType.WithButtonsYesNo | WindowType.WithQuestionMark);
+### 1. Bit Operations — Cross-platform
 
-if (answer is Response.Yes)
-{
-    Terminal.PrintLine("Continuing...");
-}
-```
-
-## Module reference
-
-<details>
-<summary><strong>BitOperations</strong> — generic bit manipulation (cross-platform)</summary>
-
-Namespace: `System32.BitOperations`
+The public `Bit` API operates on `long` values. Bit positions are zero-based, starting from the least significant bit.
 
 ```csharp
 using System32.BitOperations;
 
-long number = 0b0000_1001;
+long value = 0b_0000_1001;
 
-long turnedOn  = Bit.ChangeBitAt(number, bitPosition: 1, BitState.Active);
-long turnedOff = Bit.ChangeBitAt(number, bitPosition: 0, BitState.Inactive);
-long switched  = Bit.ChangeBitAt(number, bitPosition: 3, BitState.Switch);
+long enabled  = Bit.ChangeBitAt(value, bitPosition: 1, BitState.Active);
+long disabled = Bit.ChangeBitAt(value, bitPosition: 3, BitState.Inactive);
+long toggled  = Bit.ChangeBitAt(value, bitPosition: 0, BitState.Switch);
 
-long inverted = Bit.InvertAllBits(number);                 // flips every bit
-long allOn    = Bit.SetAllBits(number, BitState.Active);   // all bits to 1
-long allOff   = Bit.SetAllBits(number, BitState.Inactive); // all bits to 0
+long inverted = Bit.InvertAllBits(value);
+long allOn     = Bit.SetAllBits(value, BitState.Active);
+long allOff    = Bit.SetAllBits(value, BitState.Inactive);
 ```
 
-`BitState` values: `Active` (turn the bit on), `Inactive` (turn it off), `Switch` (toggle it).
+`BitState` defines the operation applied to the selected bit:
 
-</details>
+| Value | Meaning |
+|---|---|
+| `Active` | Set the bit to `1`. |
+| `Inactive` | Set the bit to `0`. |
+| `Switch` | Toggle the bit between `0` and `1`. |
 
-<details>
-<summary><strong>GUI (MessageWindow)</strong> — classic Win32 message boxes (Windows only)</summary>
+### 2. Native Message Boxes — Windows only
 
-Namespace: `System32.GUI`
+Display a standard Windows message box and handle the typed response:
 
 ```csharp
 using System32.GUI;
 
 Response result = MessageWindow.Show(
     message: "Do you want to continue?",
-    title: "Confirm",
+    title: "Confirmation",
     windowType: WindowType.WithButtonsYesNo | WindowType.WithQuestionMark);
 
-if (result is Response.Yes)
+if (result == Response.Yes)
 {
-    // ...
+    // Continue with the operation.
 }
 ```
 
-- `message`, `title` and `windowType` are optional; sensible defaults (`"."`, `"Message Window"`, OK button) are applied when they are omitted or invalid.
-- `WindowType` flags combine a button set (`WithButtonOK`, `WithButtonsYesNo`, `WithButtonsYesNoCancel`, `WithButtonOKCancel`, `WithButtonsRetryCancel`, `WithButtonsAbortRetryIgnore`, `WithButtonsCancelTryAgainContinue`) with an icon (`WithErrorIcon`, `WithQuestionMark`, `WithWarningIcon`, `WithInfoIcon`) using bitwise OR.
-- `Response` mirrors the native `MessageBoxW` return codes: `OK`, `Cancel`, `Abort`, `Retry`, `Ignore`, `Yes`, `No`, `TryAgain`, `Continue`.
+`WindowType` provides button-layout and icon constants. Combine a button constant and an icon constant with the bitwise OR operator. When omitted, the title and window configuration use the library's defaults.
 
-</details>
+Available response values include `OK`, `Cancel`, `Abort`, `Retry`, `Ignore`, `Yes`, `No`, `TryAgain`, and `Continue`.
 
-<details>
-<summary><strong>Memory</strong> — process-heap allocation (Windows only)</summary>
+### 3. Unmanaged Memory — Windows only
 
-Namespace: `System32.Memory`
-
-A thin wrapper around the Win32 process heap (`GetProcessHeap`, `HeapAlloc`, `HeapReAlloc`, `HeapFree`) for manual unmanaged memory management.
+`Memory` provides direct access to the current process heap:
 
 ```csharp
 using System32.Memory;
 
-nint block = Memory.Allocate(256);      // zero-initialized 256-byte block
-block = Memory.Reallocate(block, 512);  // grow to 512 bytes (the address may change)
-Memory.Free(block);                     // release the block
+nint block = Memory.Allocate(256);
+
+try
+{
+    // Use the unmanaged memory block here.
+
+    // Reallocation may move the block, so always store the returned pointer.
+    block = Memory.Reallocate(block, 512);
+}
+finally
+{
+    // Release the final pointer exactly once.
+    Memory.Free(block);
+}
 ```
 
-> **Note:** this is raw manual memory management. The caller must free every block returned by `Allocate` / `Reallocate`. Because each native call result is validated, an invalid or already-freed pointer surfaces as a `SystemException` from the PAL instead of undefined behavior.
+> **Important:** This API provides manual unmanaged memory management. The caller is responsible for keeping pointers valid and releasing every allocated block. A pointer returned by `Reallocate` may differ from the original address. Do not use the pointer after it has been freed.
 
-</details>
+### 4. Process Launching — Windows, Linux, and macOS
 
-<details>
-<summary><strong>ProcessLauncher</strong> — run native commands (cross-platform)</summary>
-
-Namespace: `System32.ProcessLauncher`
-
-Runs a native process or command through the C standard library's `system()` function.
+`Launcher` passes a command string to the platform C runtime's `system()` function:
 
 ```csharp
 using System32.ProcessLauncher;
 
-int windowsResult = Launcher.Launch("notepad.exe"); // Windows
-int unixResult    = Launcher.Launch("ls -la");      // Linux / macOS
+Launcher.Launch("notepad.exe"); // Windows example
+Launcher.Launch("ls -la");      // Linux / macOS example
 ```
 
-Returns `0` on success and `-1` if the process fails to start. Because it goes through `system()`, it cannot open URLs; use `WebBrowser` for that.
+The command is interpreted by the platform shell. The returned integer is the status reported by the underlying `system()` implementation; its interpretation may differ by platform.
 
-</details>
+> **Security note:** Only pass commands you trust. Avoid building shell command strings from unvalidated user input.
 
-<details>
-<summary><strong>Terminal</strong> — low-level console I/O (Windows only)</summary>
+### 5. Console Input and Output — Windows only
 
-Namespace: `System32.Terminal`
-
-Console input and output implemented directly on `kernel32.dll` (`ReadConsoleW`, `WriteConsoleW`, `SetConsoleTextAttribute`, `Beep`) instead of `System.Console`.
+`Terminal` provides console operations through Windows console APIs rather than `System.Console`:
 
 ```csharp
 using System32.Terminal;
 
+Terminal.ChangeTerminalColors(
+    TerminalForeground.LightGreen,
+    TerminalBackground.Black);
+
 Terminal.PrintLine("Enter your name:");
 string name = Terminal.GetLine();
 
-Terminal.ChangeTerminalColors(TerminalForeground.LightGreen, TerminalBackground.Black);
 Terminal.PrintLine($"Hello, {name}!");
 Terminal.ResetColors();
 
 Terminal.Beep(duration: 300, frequency: 1000);
 ```
 
-- `Print` / `PrintLine` accept any `object` (`ToString()` is called internally).
-- `TerminalForeground` / `TerminalBackground` are `[Flags]`-style enums that combine into a single console attribute value.
+`Print` and `PrintLine` accept an `object` and convert it to text. The color values are provided by `TerminalForeground` and `TerminalBackground`.
 
-</details>
+### 6. Default Web Browser — Cross-platform*
 
-<details>
-<summary><strong>Web (WebBrowser)</strong> — open URLs in the default browser (cross-platform)</summary>
-
-Namespace: `System32.Web`
+Open the default browser with a specific HTTP(S) address, or use the default home-page address:
 
 ```csharp
 using System32.Web;
 
-WebBrowser.Open();                      // opens https://www.google.com
-WebBrowser.Open("https://github.com");  // opens a specific URL
+WebBrowser.Open("https://github.com");
+WebBrowser.Open(); // Opens the library's default URL.
 ```
 
-The URL is validated (`http` / `https` required, via `Uri.TryCreate`) before `Process.Start` is invoked with `UseShellExecute = true`. An invalid URL throws `InvalidDataException`. URL launching through the shell is most reliable on Windows; on Linux and macOS the result depends on the configured default handler for `http(s)` URLs.
+Only absolute `http` and `https` URLs are accepted by the URL validation logic.
 
-</details>
+\* Actual launching depends on the host operating system and its configured URL handler.
 
-<details>
-<summary><strong>WindowsAppsManager</strong> — launch built-in Windows tools (Windows only)</summary>
+### 7. Built-in Windows Applications — Windows only
 
-Namespace: `System32.WindowsAppsManager`
+Launch common Windows utilities through one-line methods:
 
 ```csharp
 using System32.WindowsAppsManager;
@@ -258,36 +271,51 @@ using System32.WindowsAppsManager;
 WindowsApps.OpenCalculator();
 WindowsApps.OpenNotepad();
 WindowsApps.OpenTaskManager();
-WindowsApps.OpenFileManager(SystemFolders.Documents); // defaults to Desktop if no path is given
+WindowsApps.OpenFileManager(SystemFolders.Documents);
 ```
 
-Available launchers: `OpenCalculator`, `OpenNotepad`, `OpenPaint`, `OpenSnippingTool`, `OpenTerminal` (Command Prompt), `OpenPowershell`, `OpenTaskManager`, `OpenControlPanel`, `OpenServices`, `OpenRegistryEditor`, `OpenResourceMonitor`, `OpenFileManager(string? path)`.
+Available methods:
 
-`SystemFolders` provides ready-made paths for `OpenFileManager`: `Desktop`, `Documents`, `Music`, `Pictures`, `Videos`, `Windows`.
+- `OpenCalculator()`
+- `OpenNotepad()`
+- `OpenPaint()`
+- `OpenSnippingTool()`
+- `OpenTerminal()` — opens Command Prompt
+- `OpenPowershell()`
+- `OpenTaskManager()`
+- `OpenControlPanel()`
+- `OpenServices()`
+- `OpenRegistryEditor()`
+- `OpenResourceMonitor()`
+- `OpenFileManager(string? path = null)`
 
-</details>
+`SystemFolders` exposes common folder paths: `Desktop`, `Documents`, `Music`, `Pictures`, `Videos`, and `Windows`. When no path is supplied to `OpenFileManager`, it opens the Desktop folder.
 
-## Error handling
+## Error Handling and Usage Considerations
 
-| Situation | Exception |
-| --- | --- |
-| A Windows-only module is called on another OS | `PlatformNotSupportedException` |
-| Invalid or already-freed heap pointer, or a failed native heap call | `SystemException` |
-| Malformed or non-HTTP(S) URL passed to `WebBrowser` | `InvalidDataException` |
+- **Platform availability:** Use the platform matrix above. Windows-only functionality reports unsupported platforms with `PlatformNotSupportedException` where the platform guard is implemented.
+- **Bit positions:** Negative bit positions are rejected. Use zero-based positions within the width of the value type.
+- **Bit states:** `ChangeBitAt` and `SetAllBits` expect a defined `BitState` value.
+- **Unmanaged memory:** The caller owns the allocation lifecycle. Always release memory and never reuse a freed pointer.
+- **Shell commands:** `Launcher` executes through the platform shell. Treat command strings as executable input and do not pass untrusted content directly.
+- **Browser launching:** `WebBrowser` requires an absolute HTTP(S) URL and relies on the host's default URL handler.
 
-## Project structure
+## Project Structure
 
-```
+```text
 System.Win32.NET/
-├── BitOperations/               # Generic bit manipulation
-├── GUI/                         # MessageWindow (MessageBoxW)
-├── Interoperability/            # Platform abstraction layer + P/Invoke interop services
-├── Memory/                      # Process-heap allocation
-├── ProcessLauncher/             # Cross-platform command launching
-├── Terminal/                    # Console I/O through kernel32
-├── Web/                         # WebBrowser
-├── WindowsAppsManager/          # Built-in Windows app launchers
-├── Compiled ready-to-use DLL/   # Prebuilt DLL + XML documentation
+├── BitOperations/                 # Bit manipulation API and implementation
+├── GUI/                           # Native Windows message boxes
+├── Interoperability/
+│   ├── Helpers/                   # Shared interop constants and errors
+│   ├── InternalServices/          # LibraryImport declarations
+│   └── PlatformAbstractionLayer/  # Platform checks and native-call wrappers
+├── Memory/                        # Process-heap memory management
+├── ProcessLauncher/               # Cross-platform system() wrapper
+├── Terminal/                      # Windows console input/output
+├── Web/                           # Default-browser launching
+├── WindowsAppsManager/            # Built-in Windows utility launchers
+├── Compiled ready-to-use DLL/     # Prebuilt assembly and XML documentation
 ├── System.Win32.NET.csproj
 ├── System.Win32.NET.slnx
 ├── LICENSE.txt
@@ -296,15 +324,12 @@ System.Win32.NET/
 
 ## License
 
-Licensed under the [Apache License 2.0](LICENSE.txt).
+This project is distributed under the **Apache License 2.0**. See [LICENSE.txt](LICENSE.txt) for the full license text.
 
-## Author
+---
 
-**Tsvetelin Marinov** — Junior .NET developer based in Sofia, Bulgaria.
-C# · .NET · ASP.NET Core · Entity Framework Core · SQL Server · AvaloniaUI
+<div align="center">
 
-Open to junior Backend .NET opportunities.
+**System.Win32.NET** · .NET 10 ·
 
-- GitHub: [@Tsvetelinmarinov](https://github.com/Tsvetelinmarinov)
-- LinkedIn: [Tsvetelin Marinov](https://www.linkedin.com/in/tsvetelin-marinov-b8aa58344/)
-- Email: cvetelinmarinov566@gmail.com
+</div>
